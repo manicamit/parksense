@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkSense AI | Enforcement Prioritization Engine</title>
+    <meta name="description" content="AI-driven parking intelligence dashboard for Bengaluru Traffic Police. Detects illegal parking hotspots and quantifies congestion impact.">
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet for Mapping -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Glassmorphism Background Elements -->
+    <div class="bg-shape shape-1"></div>
+    <div class="bg-shape shape-2"></div>
+
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <aside class="sidebar glass-panel">
+            <div class="brand">
+                <div class="logo">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg>
+                </div>
+                <h1>ParkSense <span>AI</span></h1>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <span class="label">Total Violations</span>
+                    <span class="value" id="val-violations">--</span>
+                </div>
+                <div class="metric-card">
+                    <span class="label">Hotspot Clusters</span>
+                    <span class="value" id="val-clusters">--</span>
+                </div>
+                <div class="metric-card">
+                    <span class="label">Avg Congestion Delay</span>
+                    <span class="value text-warning" id="val-cdi">--</span>
+                </div>
+            </div>
+
+            <!-- Tab Switcher -->
+            <div class="tab-bar">
+                <button class="tab-btn active" data-tab="zones" id="tab-zones">🎯 Zones</button>
+                <button class="tab-btn" data-tab="analytics" id="tab-analytics">📊 Analytics</button>
+                <button class="tab-btn" data-tab="roi" id="tab-roi">💰 ROI</button>
+            </div>
+
+            <!-- Tab: Priority Zones -->
+            <div class="tab-content active" id="content-zones">
+                <div class="priority-list-header">
+                    <h2>Top Priority Zones</h2>
+                    <button class="btn-icon" title="Filter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg></button>
+                </div>
+                <div class="priority-list" id="priority-list">
+                    <div class="loading-state">Loading intelligence data...</div>
+                </div>
+            </div>
+
+            <!-- Tab: Analytics -->
+            <div class="tab-content" id="content-analytics">
+                <div class="analytics-panel">
+                    <h3 class="chart-title">Hourly Violation Distribution</h3>
+                    <div class="chart-container"><canvas id="chart-hourly"></canvas></div>
+                    
+                    <h3 class="chart-title">Violations by Day of Week</h3>
+                    <div class="chart-container"><canvas id="chart-dow"></canvas></div>
+                    
+                    <h3 class="chart-title">Top Violation Types</h3>
+                    <div class="chart-container chart-donut"><canvas id="chart-violations"></canvas></div>
+                    
+                    <h3 class="chart-title">Vehicle Type Profiling</h3>
+                    <div class="chart-container"><canvas id="chart-vehicles"></canvas></div>
+
+                    <h3 class="chart-title">Monthly Trend</h3>
+                    <div class="chart-container"><canvas id="chart-monthly"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Tab: ROI Simulator -->
+            <div class="tab-content" id="content-roi">
+                <div class="roi-panel">
+                    <h3 class="chart-title">🚔 Enforcement ROI Simulator</h3>
+                    <p class="roi-desc">Estimate enforcement impact by deploying officers to top-priority zones.</p>
+                    
+                    <div class="roi-input-group">
+                        <label for="roi-officers">Officers to Deploy</label>
+                        <input type="range" id="roi-officers" min="5" max="50" value="10" step="5">
+                        <span class="roi-value" id="roi-officers-val">10</span>
+                    </div>
+                    
+                    <div class="roi-input-group">
+                        <label for="roi-zones">Top N Zones Covered</label>
+                        <input type="range" id="roi-zones" min="3" max="30" value="5" step="1">
+                        <span class="roi-value" id="roi-zones-val">5</span>
+                    </div>
+
+                    <div class="roi-results">
+                        <div class="roi-stat">
+                            <span class="roi-stat-label">Violations Covered</span>
+                            <span class="roi-stat-value" id="roi-violations">--</span>
+                            <span class="roi-stat-pct" id="roi-violations-pct">--%</span>
+                        </div>
+                        <div class="roi-stat">
+                            <span class="roi-stat-label">Projected Reduction</span>
+                            <span class="roi-stat-value" id="roi-reduction">--</span>
+                            <span class="roi-stat-sub">violations/month</span>
+                        </div>
+                        <div class="roi-stat">
+                            <span class="roi-stat-label">Congestion Impact</span>
+                            <span class="roi-stat-value text-success" id="roi-cdi-impact">--</span>
+                            <span class="roi-stat-sub">avg CDI reduction</span>
+                        </div>
+                        <div class="roi-stat">
+                            <span class="roi-stat-label">Zones with No Legal Parking</span>
+                            <span class="roi-stat-value text-warning" id="roi-no-parking">--</span>
+                            <span class="roi-stat-sub">require infrastructure</span>
+                        </div>
+                    </div>
+
+                    <div class="roi-chart-container">
+                        <canvas id="chart-roi"></canvas>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-nav glass-panel">
+                <div class="nav-left">
+                    <h2>Enforcement Intelligence Map</h2>
+                    <span class="badge badge-live">● Live</span>
+                </div>
+                <div class="nav-right">
+                    <div class="layer-controls">
+                        <label class="toggle">
+                            <input type="checkbox" id="layer-heatmap" checked>
+                            <span class="slider"></span>
+                            <span class="text">Violation Heatmap</span>
+                        </label>
+                        <label class="toggle">
+                            <input type="checkbox" id="layer-events" checked>
+                            <span class="slider"></span>
+                            <span class="text">Traffic Events</span>
+                        </label>
+                        <label class="toggle">
+                            <input type="checkbox" id="layer-infra">
+                            <span class="slider"></span>
+                            <span class="text">Infrastructure Gaps</span>
+                        </label>
+                        <label class="toggle predictive-toggle">
+                            <input type="checkbox" id="layer-predictive">
+                            <span class="slider glow"></span>
+                            <span class="text">🔮 Predictive AI</span>
+                        </label>
+                    </div>
+                </div>
+            </header>
+
+            <div class="map-container glass-panel">
+                <div id="map"></div>
+                
+                <!-- Floating Info Panel -->
+                <div class="floating-panel glass-panel hidden" id="info-panel">
+                    <button class="close-btn" id="close-panel">×</button>
+                    <h3 id="panel-title">Zone Details</h3>
+                    <div class="panel-content">
+                        <div class="score-ring">
+                            <svg viewBox="0 0 36 36" class="circular-chart orange">
+                                <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                <path class="circle" id="score-circle" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                <text x="18" y="20.35" class="percentage" id="panel-score">0</text>
+                            </svg>
+                            <span>Priority Score</span>
+                        </div>
+                        <ul class="detail-list">
+                            <li><span class="lbl">Violations:</span> <span class="val" id="panel-violations">--</span></li>
+                            <li><span class="lbl">Congestion Delay:</span> <span class="val" id="panel-cdi">--</span></li>
+                            <li><span class="lbl">Nearby Events:</span> <span class="val" id="panel-events">--</span></li>
+                            <li><span class="lbl">POIs at Risk:</span> <span class="val" id="panel-pois">--</span></li>
+                            <li><span class="lbl">Parking Nearby:</span> <span class="val" id="panel-parking">--</span></li>
+                            <li><span class="lbl">Traffic Signals:</span> <span class="val" id="panel-signals">--</span></li>
+                            <li><span class="lbl">Landmark:</span> <span class="val" id="panel-landmark">--</span></li>
+                        </ul>
+                        <div class="panel-vehicle-chart">
+                            <canvas id="panel-vehicle-donut" width="200" height="120"></canvas>
+                        </div>
+                        <div class="recommendation-box" id="panel-rec">
+                            <!-- Recommendation text -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Time Slider Control -->
+                <div class="time-slider-container glass-panel" id="time-slider-control">
+                    <button class="btn-play" id="btn-play-time">▶</button>
+                    <div class="time-slider-track">
+                        <label for="time-slider" id="time-label">All Hours</label>
+                        <input type="range" id="time-slider" min="-1" max="23" value="-1" step="1">
+                        <div class="time-ticks">
+                            <span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>23:00</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

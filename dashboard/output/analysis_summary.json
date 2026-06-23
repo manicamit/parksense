@@ -1,0 +1,18 @@
+{
+  "total_hotspots": 50,
+  "critical_zones": 0,
+  "high_zones": 1,
+  "medium_zones": 34,
+  "low_zones": 15,
+  "total_events_correlated": 488,
+  "avg_congestion_delay_index": 1.324,
+  "max_congestion_delay_index": 5.552,
+  "avg_pois_per_hotspot": 29.0,
+  "score_weights": {
+    "violation_density": 0.3,
+    "congestion_delay": 0.25,
+    "poi_proximity": 0.2,
+    "peak_concentration": 0.15,
+    "event_correlation": 0.1
+  }
+}
